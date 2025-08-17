@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="./">
+    <title>第6章：技术架构演进史</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/highlight.css">
+    <script src="assets/script.js" defer></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']],
+                displayMath: [['$$', '$$']],
+                processEscapes: false,
+                packages: {'[+]': ['noerrors', 'ams']}
+            },
+            options: {
+                ignoreHtmlClass: 'tex2jax_ignore',
+                processHtmlClass: 'tex2jax_process'
+            },
+            loader: {
+                load: ['[tex]/noerrors', '[tex]/ams']
+            }
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <nav id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>目录</h3>
+                <button id="sidebar-toggle" class="sidebar-toggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </button>
+            </div>
+            <div class="sidebar-search">
+                <input type="text" id="sidebar-search-input" placeholder="搜索..." autocomplete="off">
+            </div>
+            <div id="tree-container">
+                <ul class="nav-list"><li class=""><a href="index.html">美团技术发展史</a></li><li class=""><a href="chapter1.html">第1章：前传 - 连续创业的技术积累（2003-2009）</a></li><li class=""><a href="chapter2.html">第2章：美团创立期 - 团购时代的技术基础（2010-2012）</a></li><li class=""><a href="chapter3.html">第3章：扩张期 - 多业务线的技术演进（2013-2015）</a></li><li class=""><a href="chapter4.html">第4章：合并与上市 - 技术整合与规模化（2015-2018）</a></li><li class=""><a href="chapter5.html">第5章：生态布局期 - 超级平台的技术支撑（2018-至今）</a></li><li class="active"><a href="chapter6.html">第6章：技术架构演进史</a></li><li class=""><a href="chapter7.html">第7章：核心产品线技术体系</a></li><li class=""><a href="chapter8.html">第8章：王兴的技术领导力与战略</a></li><li class=""><a href="CLAUDE.html">Untitled</a></li></ul>
+            </div>
+        </nav>
+        
+        <main class="content">
+            <article>
+                <h1 id="6">第6章：技术架构演进史</h1>
+<h2 id="_1">引言</h2>
+<p>美团的技术架构演进是一部从单体应用到超大规模分布式系统的进化史。每一次架构升级都是业务驱动和技术创新的结果。本章将深入剖析美团技术架构的演进脉络、关键决策和技术创新。</p>
+<h2 id="61">6.1 架构演进总览</h2>
+<h3 id="611">6.1.1 架构演进时间线</h3>
+<div class="codehilite"><pre><span></span><code>美团架构演进路线图
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2010-2011: 单体应用时代
+    └─&gt; LAMP架构，所有功能在一个应用中
+
+2012-2013: 垂直拆分时代  
+    └─&gt; 按业务线拆分，独立部署
+
+2014-2015: 服务化时代
+    └─&gt; SOA架构，服务解耦
+
+2016-2017: 微服务时代
+    └─&gt; 微服务架构，服务原子化
+
+2018-2019: 云原生时代
+    └─&gt; 容器化、Service Mesh
+
+2020-2021: 中台化时代
+    └─&gt; 业务中台、技术中台、数据中台
+
+2022-至今: 智能化时代
+    └─&gt; AI驱动、自动化运维、智能调度
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+</code></pre></div>
+
+<h3 id="612">6.1.2 架构复杂度增长</h3>
+<div class="codehilite"><pre><span></span><code>系统复杂度指标变化
+┌──────────────┬──────┬──────┬──────┬──────┬──────┐
+│    指标      │ 2010 │ 2013 │ 2016 │ 2019 │ 2024 │
+├──────────────┼──────┼──────┼──────┼──────┼──────┤
+│ 服务数量     │  1   │  20  │ 200  │ 3000 │ 5000+│
+│ 数据库实例   │  2   │  50  │ 500  │ 5000 │10000+│
+│ 消息队列主题 │  0   │  10  │ 100  │ 2000 │ 5000+│
+│ 日志量/天    │ 1GB  │100GB │ 1TB  │ 10TB │100TB+│
+│ 监控指标数   │ 100  │ 1万  │ 10万 │100万 │1000万│
+└──────────────┴──────┴──────┴──────┴──────┴──────┘
+</code></pre></div>
+
+<h2 id="62">6.2 从单体到分布式</h2>
+<h3 id="621-2010-2011">6.2.1 单体架构时期（2010-2011）</h3>
+<div class="codehilite"><pre><span></span><code><span class="x">// 早期单体应用代码结构</span>
+<span class="x">class MeituanApp {</span>
+<span class="x">    // 所有业务逻辑在一个应用中</span>
+
+<span class="x">    public function handleRequest($request) {</span>
+<span class="x">        $controller = $this-&gt;routeRequest($request);</span>
+
+<span class="x">        switch($controller) {</span>
+<span class="x">            case &#39;deal&#39;:</span>
+<span class="x">                return $this-&gt;dealController-&gt;handle($request);</span>
+<span class="x">            case &#39;order&#39;:</span>
+<span class="x">                return $this-&gt;orderController-&gt;handle($request);</span>
+<span class="x">            case &#39;user&#39;:</span>
+<span class="x">                return $this-&gt;userController-&gt;handle($request);</span>
+<span class="x">            default:</span>
+<span class="x">                return $this-&gt;notFound();</span>
+<span class="x">        }</span>
+<span class="x">    }</span>
+
+<span class="x">    // 所有数据访问在一个数据库</span>
+<span class="x">    private function getDatabase() {</span>
+<span class="x">        return new PDO(&#39;mysql:host=localhost;dbname=meituan&#39;);</span>
+<span class="x">    }</span>
+<span class="x">}</span>
+</code></pre></div>
+
+<p><strong>单体架构的问题：</strong></p>
+<ul>
+<li>代码耦合严重</li>
+<li>部署风险高</li>
+<li>扩展性差</li>
+<li>技术栈单一</li>
+</ul>
+<h3 id="622-2012-2013">6.2.2 垂直拆分（2012-2013）</h3>
+<div class="codehilite"><pre><span></span><code>垂直拆分架构
+┌──────────┐ ┌──────────┐ ┌──────────┐
+│  团购系统 │ │  用户系统 │ │  商家系统 │
+├──────────┤ ├──────────┤ ├──────────┤
+│  团购DB  │ │  用户DB  │ │  商家DB  │
+└──────────┘ └──────────┘ └──────────┘
+     ↑            ↑            ↑
+     └────────────┼────────────┘
+              统一接入层
+</code></pre></div>
+
+<h3 id="623-2014-2015">6.2.3 服务化改造（2014-2015）</h3>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 服务化架构示例</span>
+<span class="nd">@Service</span>
+<span class="kd">public</span><span class="w"> </span><span class="kd">class</span> <span class="nc">OrderService</span><span class="w"> </span><span class="p">{</span>
+
+<span class="w">    </span><span class="nd">@Reference</span><span class="w"> </span><span class="c1">// Dubbo服务引用</span>
+<span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="n">UserService</span><span class="w"> </span><span class="n">userService</span><span class="p">;</span>
+
+<span class="w">    </span><span class="nd">@Reference</span>
+<span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="n">InventoryService</span><span class="w"> </span><span class="n">inventoryService</span><span class="p">;</span>
+
+<span class="w">    </span><span class="nd">@Reference</span>
+<span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="n">PaymentService</span><span class="w"> </span><span class="n">paymentService</span><span class="p">;</span>
+
+<span class="w">    </span><span class="kd">public</span><span class="w"> </span><span class="n">Order</span><span class="w"> </span><span class="nf">createOrder</span><span class="p">(</span><span class="n">OrderRequest</span><span class="w"> </span><span class="n">request</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// 调用用户服务</span>
+<span class="w">        </span><span class="n">User</span><span class="w"> </span><span class="n">user</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">userService</span><span class="p">.</span><span class="na">getUser</span><span class="p">(</span><span class="n">request</span><span class="p">.</span><span class="na">getUserId</span><span class="p">());</span>
+
+<span class="w">        </span><span class="c1">// 调用库存服务</span>
+<span class="w">        </span><span class="kt">boolean</span><span class="w"> </span><span class="n">available</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">inventoryService</span><span class="p">.</span><span class="na">checkAndLock</span><span class="p">(</span>
+<span class="w">            </span><span class="n">request</span><span class="p">.</span><span class="na">getProductId</span><span class="p">(),</span><span class="w"> </span>
+<span class="w">            </span><span class="n">request</span><span class="p">.</span><span class="na">getQuantity</span><span class="p">()</span>
+<span class="w">        </span><span class="p">);</span>
+
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">available</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">throw</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">InsufficientInventoryException</span><span class="p">();</span>
+<span class="w">        </span><span class="p">}</span>
+
+<span class="w">        </span><span class="c1">// 创建订单</span>
+<span class="w">        </span><span class="n">Order</span><span class="w"> </span><span class="n">order</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">new</span><span class="w"> </span><span class="n">Order</span><span class="p">();</span>
+<span class="w">        </span><span class="n">order</span><span class="p">.</span><span class="na">setUserId</span><span class="p">(</span><span class="n">user</span><span class="p">.</span><span class="na">getId</span><span class="p">());</span>
+<span class="w">        </span><span class="n">order</span><span class="p">.</span><span class="na">setProductId</span><span class="p">(</span><span class="n">request</span><span class="p">.</span><span class="na">getProductId</span><span class="p">());</span>
+
+<span class="w">        </span><span class="c1">// 调用支付服务</span>
+<span class="w">        </span><span class="n">PaymentResult</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">paymentService</span><span class="p">.</span><span class="na">pay</span><span class="p">(</span><span class="n">order</span><span class="p">);</span>
+
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">order</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="63">6.3 微服务架构实践</h2>
+<h3 id="631">6.3.1 微服务拆分原则</h3>
+<div class="codehilite"><pre><span></span><code>美团微服务拆分策略
+┌─────────────────────────────────────┐
+│         拆分原则                     │
+├─────────────────────────────────────┤
+│ 1. 业务边界清晰                     │
+│ 2. 数据独立性                       │
+│ 3. 技术异构性                       │
+│ 4. 团队独立性                       │
+│ 5. 发布独立性                       │
+└─────────────────────────────────────┘
+           │
+           ▼
+┌─────────────────────────────────────┐
+│      拆分粒度控制                    │
+├─────────────────────────────────────┤
+│ • 服务规模：100-1000行核心代码      │
+│ • 团队规模：2-8人                   │
+│ • 发布频率：每周1-5次               │
+│ • 接口数量：5-20个                  │
+└─────────────────────────────────────┘
+</code></pre></div>
+
+<h3 id="632-octo">6.3.2 服务治理框架OCTO</h3>
+<div class="codehilite"><pre><span></span><code><span class="c1">// OCTO服务治理能力</span>
+<span class="nd">@OCTOService</span><span class="p">(</span>
+<span class="w">    </span><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;user-service&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;2.0&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="n">group</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;production&quot;</span>
+<span class="p">)</span>
+<span class="kd">public</span><span class="w"> </span><span class="kd">class</span> <span class="nc">UserServiceImpl</span><span class="w"> </span><span class="kd">implements</span><span class="w"> </span><span class="n">UserService</span><span class="w"> </span><span class="p">{</span>
+
+<span class="w">    </span><span class="nd">@OCTOMethod</span><span class="p">(</span>
+<span class="w">        </span><span class="n">timeout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3000</span><span class="p">,</span><span class="w">        </span><span class="c1">// 超时控制</span>
+<span class="w">        </span><span class="n">retries</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w">          </span><span class="c1">// 重试次数</span>
+<span class="w">        </span><span class="n">loadbalance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;random&quot;</span><span class="p">,</span><span class="w"> </span><span class="c1">// 负载均衡</span>
+<span class="w">        </span><span class="n">cache</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w">         </span><span class="c1">// 结果缓存</span>
+<span class="w">        </span><span class="n">circuitBreaker</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nd">@CircuitBreaker</span><span class="p">(</span>
+<span class="w">            </span><span class="n">threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.5</span><span class="p">,</span><span class="w">   </span><span class="c1">// 熔断阈值</span>
+<span class="w">            </span><span class="n">duration</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">10000</span><span class="w">   </span><span class="c1">// 熔断时长</span>
+<span class="w">        </span><span class="p">)</span>
+<span class="w">    </span><span class="p">)</span>
+<span class="w">    </span><span class="kd">public</span><span class="w"> </span><span class="n">User</span><span class="w"> </span><span class="nf">getUser</span><span class="p">(</span><span class="n">Long</span><span class="w"> </span><span class="n">userId</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// 业务逻辑</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">userRepository</span><span class="p">.</span><span class="na">findById</span><span class="p">(</span><span class="n">userId</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h3 id="633">6.3.3 服务网格实践</h3>
+<div class="codehilite"><pre><span></span><code><span class="c1"># Service Mesh配置示例</span>
+<span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">networking.istio.io/v1alpha3</span>
+<span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">VirtualService</span>
+<span class="nt">metadata</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">user-service</span>
+<span class="nt">spec</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">hosts</span><span class="p">:</span>
+
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">user-service</span>
+<span class="w">  </span><span class="nt">http</span><span class="p">:</span>
+
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">match</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">headers</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">x-user-type</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">exact</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">vip</span>
+<span class="w">    </span><span class="nt">route</span><span class="p">:</span>
+
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">destination</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">user-service</span>
+<span class="w">        </span><span class="nt">subset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v2</span>
+<span class="w">      </span><span class="nt">weight</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">route</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">destination</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">user-service</span>
+<span class="w">        </span><span class="nt">subset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v1</span>
+<span class="w">      </span><span class="nt">weight</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">90</span>
+
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">destination</span><span class="p">:</span>
+<span class="w">        </span><span class="nt">host</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">user-service</span>
+<span class="w">        </span><span class="nt">subset</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">v2</span>
+<span class="w">      </span><span class="nt">weight</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10</span><span class="w">  </span><span class="c1"># 灰度发布</span>
+</code></pre></div>
+
+<h2 id="64">6.4 中间件体系建设</h2>
+<h3 id="641">6.4.1 自研中间件矩阵</h3>
+<div class="codehilite"><pre><span></span><code>美团中间件技术栈
+┌────────────────────────────────────────┐
+│            应用层中间件                 │
+│  ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ │
+│  │Zebra │ │Crane │ │Lion  │ │Shield│ │
+│  │数据库│ │消息  │ │配置  │ │安全  │ │
+│  └──────┘ └──────┘ └──────┘ └──────┘ │
+├────────────────────────────────────────┤
+│            通信层中间件                 │
+│  ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ │
+│  │OCTO  │ │MTMQ  │ │Tair  │ │Cellar│ │
+│  │RPC   │ │消息  │ │缓存  │ │KV存储│ │
+│  └──────┘ └──────┘ └──────┘ └──────┘ │
+├────────────────────────────────────────┤
+│            基础层中间件                 │
+│  ┌──────┐ ┌──────┐ ┌──────┐ ┌──────┐ │
+│  │CAT   │ │Falcon│ │MTrace│ │Rhino │ │
+│  │监控  │ │告警  │ │链路  │ │日志  │ │
+│  └──────┘ └──────┘ └──────┘ └──────┘ │
+└────────────────────────────────────────┘
+</code></pre></div>
+
+<h3 id="642-zebra">6.4.2 分布式数据库中间件Zebra</h3>
+<div class="codehilite"><pre><span></span><code><span class="c1">// Zebra分库分表示例</span>
+<span class="nd">@Repository</span>
+<span class="kd">public</span><span class="w"> </span><span class="kd">class</span> <span class="nc">OrderRepository</span><span class="w"> </span><span class="p">{</span>
+
+<span class="w">    </span><span class="nd">@Autowired</span>
+<span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="n">ZebraDataSource</span><span class="w"> </span><span class="n">dataSource</span><span class="p">;</span>
+
+<span class="w">    </span><span class="kd">public</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">saveOrder</span><span class="p">(</span><span class="n">Order</span><span class="w"> </span><span class="n">order</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// 根据用户ID分库分表</span>
+<span class="w">        </span><span class="n">String</span><span class="w"> </span><span class="n">sql</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;INSERT INTO order_? (id, user_id, amount) VALUES (?, ?, ?)&quot;</span><span class="p">;</span>
+
+<span class="w">        </span><span class="c1">// Zebra自动路由到正确的库表</span>
+<span class="w">        </span><span class="kt">int</span><span class="w"> </span><span class="n">tableIndex</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ShardingUtils</span><span class="p">.</span><span class="na">getTableIndex</span><span class="p">(</span><span class="n">order</span><span class="p">.</span><span class="na">getUserId</span><span class="p">());</span>
+
+<span class="w">        </span><span class="n">jdbcTemplate</span><span class="p">.</span><span class="na">update</span><span class="p">(</span>
+<span class="w">            </span><span class="n">sql</span><span class="p">.</span><span class="na">replace</span><span class="p">(</span><span class="s">&quot;?&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">String</span><span class="p">.</span><span class="na">valueOf</span><span class="p">(</span><span class="n">tableIndex</span><span class="p">)),</span>
+<span class="w">            </span><span class="n">order</span><span class="p">.</span><span class="na">getId</span><span class="p">(),</span>
+<span class="w">            </span><span class="n">order</span><span class="p">.</span><span class="na">getUserId</span><span class="p">(),</span>
+<span class="w">            </span><span class="n">order</span><span class="p">.</span><span class="na">getAmount</span><span class="p">()</span>
+<span class="w">        </span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="nd">@ZebraSharding</span><span class="p">(</span>
+<span class="w">        </span><span class="n">shardingColumn</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;user_id&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="n">shardingAlgorithm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;hash&quot;</span>
+<span class="w">    </span><span class="p">)</span>
+<span class="w">    </span><span class="kd">public</span><span class="w"> </span><span class="n">List</span><span class="o">&lt;</span><span class="n">Order</span><span class="o">&gt;</span><span class="w"> </span><span class="nf">getUserOrders</span><span class="p">(</span><span class="n">Long</span><span class="w"> </span><span class="n">userId</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="c1">// Zebra自动聚合多个分片的结果</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">jdbcTemplate</span><span class="p">.</span><span class="na">query</span><span class="p">(</span>
+<span class="w">            </span><span class="s">&quot;SELECT * FROM order WHERE user_id = ?&quot;</span><span class="p">,</span>
+<span class="w">            </span><span class="k">new</span><span class="w"> </span><span class="n">OrderRowMapper</span><span class="p">(),</span>
+<span class="w">            </span><span class="n">userId</span>
+<span class="w">        </span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h3 id="643-mtmq">6.4.3 消息中间件MTMQ</h3>
+<div class="codehilite"><pre><span></span><code><span class="c1"># MTMQ使用示例</span>
+<span class="kn">from</span> <span class="nn">mtmq</span> <span class="kn">import</span> <span class="n">Producer</span><span class="p">,</span> <span class="n">Consumer</span>
+
+<span class="k">class</span> <span class="nc">OrderEventProducer</span><span class="p">:</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">producer</span> <span class="o">=</span> <span class="n">Producer</span><span class="p">(</span>
+            <span class="n">topic</span><span class="o">=</span><span class="s1">&#39;order-events&#39;</span><span class="p">,</span>
+            <span class="n">cluster</span><span class="o">=</span><span class="s1">&#39;production&#39;</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">send_order_created</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">order</span><span class="p">):</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s1">&#39;event_type&#39;</span><span class="p">:</span> <span class="s1">&#39;ORDER_CREATED&#39;</span><span class="p">,</span>
+            <span class="s1">&#39;order_id&#39;</span><span class="p">:</span> <span class="n">order</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+            <span class="s1">&#39;user_id&#39;</span><span class="p">:</span> <span class="n">order</span><span class="o">.</span><span class="n">user_id</span><span class="p">,</span>
+            <span class="s1">&#39;amount&#39;</span><span class="p">:</span> <span class="n">order</span><span class="o">.</span><span class="n">amount</span><span class="p">,</span>
+            <span class="s1">&#39;timestamp&#39;</span><span class="p">:</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+        <span class="p">}</span>
+
+        <span class="c1"># 发送消息，支持事务消息</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">producer</span><span class="o">.</span><span class="n">send_transactional</span><span class="p">(</span>
+            <span class="n">message</span><span class="p">,</span>
+            <span class="n">transaction_id</span><span class="o">=</span><span class="n">order</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+            <span class="n">callback</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">on_send_result</span>
+        <span class="p">)</span>
+
+<span class="k">class</span> <span class="nc">OrderEventConsumer</span><span class="p">:</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">consumer</span> <span class="o">=</span> <span class="n">Consumer</span><span class="p">(</span>
+            <span class="n">topic</span><span class="o">=</span><span class="s1">&#39;order-events&#39;</span><span class="p">,</span>
+            <span class="n">group</span><span class="o">=</span><span class="s1">&#39;inventory-service&#39;</span><span class="p">,</span>
+            <span class="n">parallelism</span><span class="o">=</span><span class="mi">10</span>  <span class="c1"># 并发消费</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span> <span class="nf">consume</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="nd">@self</span><span class="o">.</span><span class="n">consumer</span><span class="o">.</span><span class="n">on_message</span>
+        <span class="k">def</span> <span class="nf">handle_message</span><span class="p">(</span><span class="n">message</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">message</span><span class="p">[</span><span class="s1">&#39;event_type&#39;</span><span class="p">]</span> <span class="o">==</span> <span class="s1">&#39;ORDER_CREATED&#39;</span><span class="p">:</span>
+                <span class="c1"># 处理订单创建事件</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">update_inventory</span><span class="p">(</span><span class="n">message</span><span class="p">[</span><span class="s1">&#39;order_id&#39;</span><span class="p">])</span>
+
+            <span class="c1"># 消息确认</span>
+            <span class="k">return</span> <span class="n">ConsumeResult</span><span class="o">.</span><span class="n">SUCCESS</span>
+</code></pre></div>
+
+<h2 id="65">6.5 容器化与云原生</h2>
+<h3 id="651">6.5.1 容器化演进</h3>
+<div class="codehilite"><pre><span></span><code>容器化进程
+2015: Docker试点
+├─ 10%服务容器化
+└─ 开发测试环境
+
+2017: Kubernetes引入
+├─ 50%服务容器化
+└─ 生产环境部署
+
+2019: 全面容器化
+├─ 90%服务容器化
+└─ 自研Kubernetes发行版
+
+2021: Serverless探索
+├─ FaaS平台建设
+└─ 事件驱动架构
+
+2023: 云原生成熟
+├─ 100%容器化
+└─ 多云部署能力
+</code></pre></div>
+
+<h3 id="652-kubernetes">6.5.2 Kubernetes平台定制</h3>
+<div class="codehilite"><pre><span></span><code><span class="c1"># 美团Kubernetes平台特性</span>
+<span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">meituan.io/v1</span>
+<span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">WorkloadOptimizer</span>
+<span class="nt">metadata</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">auto-scaling</span>
+<span class="nt">spec</span><span class="p">:</span>
+<span class="w">  </span><span class="c1"># 自动扩缩容</span>
+<span class="w">  </span><span class="nt">autoScaling</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">minReplicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<span class="w">    </span><span class="nt">maxReplicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span>
+<span class="w">    </span><span class="nt">metrics</span><span class="p">:</span>
+
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">QPS</span>
+<span class="w">      </span><span class="nt">targetValue</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1000</span>
+
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CPU</span>
+<span class="w">      </span><span class="nt">targetAverageUtilization</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">70</span>
+
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Memory</span>
+<span class="w">      </span><span class="nt">targetAverageUtilization</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">80</span>
+<span class="w">    </span><span class="c1"># 预测性扩容</span>
+<span class="w">    </span><span class="nt">predictive</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">      </span><span class="nt">algorithm</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">lstm</span>
+<span class="w">      </span><span class="nt">lookbackWindow</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">7d</span>
+
+<span class="w">  </span><span class="c1"># 资源优化</span>
+<span class="w">  </span><span class="nt">resourceOptimization</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">    </span><span class="c1"># 根据历史数据自动调整资源配置</span>
+<span class="w">    </span><span class="nt">autoAdjust</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">    </span><span class="c1"># 混部调度</span>
+<span class="w">    </span><span class="nt">colocation</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">      </span><span class="nt">onlineOfflineRatio</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">7:3</span>
+</code></pre></div>
+
+<h3 id="653-service-mesh">6.5.3 Service Mesh演进</h3>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 自研Service Mesh数据平面</span>
+<span class="kd">type</span><span class="w"> </span><span class="nx">MeituanProxy</span><span class="w"> </span><span class="kd">struct</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">inboundHandlers</span><span class="w">  </span><span class="p">[]</span><span class="nx">Handler</span>
+<span class="w">    </span><span class="nx">outboundHandlers</span><span class="w"> </span><span class="p">[]</span><span class="nx">Handler</span>
+<span class="w">    </span><span class="nx">loadBalancer</span><span class="w">     </span><span class="nx">LoadBalancer</span>
+<span class="w">    </span><span class="nx">circuitBreaker</span><span class="w">   </span><span class="nx">CircuitBreaker</span>
+<span class="p">}</span>
+
+<span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="o">*</span><span class="nx">MeituanProxy</span><span class="p">)</span><span class="w"> </span><span class="nx">HandleInbound</span><span class="p">(</span><span class="nx">req</span><span class="w"> </span><span class="o">*</span><span class="nx">Request</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="nx">Response</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// 入站请求处理链</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="nx">_</span><span class="p">,</span><span class="w"> </span><span class="nx">handler</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="k">range</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">inboundHandlers</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">handler</span><span class="p">.</span><span class="nx">Handle</span><span class="p">(</span><span class="nx">req</span><span class="p">);</span><span class="w"> </span><span class="nx">err</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="kc">nil</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nx">errorResponse</span><span class="p">(</span><span class="nx">err</span><span class="p">)</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// 路由到本地服务</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">routeToLocal</span><span class="p">(</span><span class="nx">req</span><span class="p">)</span>
+<span class="p">}</span>
+
+<span class="kd">func</span><span class="w"> </span><span class="p">(</span><span class="nx">p</span><span class="w"> </span><span class="o">*</span><span class="nx">MeituanProxy</span><span class="p">)</span><span class="w"> </span><span class="nx">HandleOutbound</span><span class="p">(</span><span class="nx">req</span><span class="w"> </span><span class="o">*</span><span class="nx">Request</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="nx">Response</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// 服务发现</span>
+<span class="w">    </span><span class="nx">endpoints</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">serviceDiscovery</span><span class="p">(</span><span class="nx">req</span><span class="p">.</span><span class="nx">Service</span><span class="p">)</span>
+
+<span class="w">    </span><span class="c1">// 负载均衡</span>
+<span class="w">    </span><span class="nx">endpoint</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">loadBalancer</span><span class="p">.</span><span class="nx">Select</span><span class="p">(</span><span class="nx">endpoints</span><span class="p">)</span>
+
+<span class="w">    </span><span class="c1">// 熔断检查</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">circuitBreaker</span><span class="p">.</span><span class="nx">IsOpen</span><span class="p">(</span><span class="nx">endpoint</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">fallback</span><span class="p">(</span><span class="nx">req</span><span class="p">)</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// 出站请求处理链</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="nx">_</span><span class="p">,</span><span class="w"> </span><span class="nx">handler</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="k">range</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">outboundHandlers</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">req</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="nx">handler</span><span class="p">.</span><span class="nx">Process</span><span class="p">(</span><span class="nx">req</span><span class="p">)</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="c1">// 发送请求</span>
+<span class="w">    </span><span class="nx">resp</span><span class="w"> </span><span class="o">:=</span><span class="w"> </span><span class="nx">p</span><span class="p">.</span><span class="nx">send</span><span class="p">(</span><span class="nx">endpoint</span><span class="p">,</span><span class="w"> </span><span class="nx">req</span><span class="p">)</span>
+
+<span class="w">    </span><span class="c1">// 更新熔断器状态</span>
+<span class="w">    </span><span class="nx">p</span><span class="p">.</span><span class="nx">circuitBreaker</span><span class="p">.</span><span class="nx">RecordResult</span><span class="p">(</span><span class="nx">endpoint</span><span class="p">,</span><span class="w"> </span><span class="nx">resp</span><span class="p">)</span>
+
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nx">resp</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="66">6.6 数据架构演进</h2>
+<h3 id="661">6.6.1 数据架构全景</h3>
+<div class="codehilite"><pre><span></span><code>美团数据架构（2024）
+┌────────────────────────────────────────┐
+│            实时应用层                   │
+│   在线服务│实时大屏│实时推荐│实时风控   │
+└──────────────┬─────────────────────────┘
+               │
+┌──────────────▼─────────────────────────┐
+│            计算层                       │
+│  ┌────────────────┬────────────────┐  │
+│  │   离线计算      │    实时计算     │  │
+│  │  Spark/Hive    │  Flink/Storm   │  │
+│  └────────────────┴────────────────┘  │
+└──────────────┬─────────────────────────┘
+               │
+┌──────────────▼─────────────────────────┐
+│            存储层                       │
+│  ┌─────┬─────┬─────┬─────┬─────┐     │
+│  │HDFS │HBase│MySQL│Redis│ES   │     │
+│  └─────┴─────┴─────┴─────┴─────┘     │
+└──────────────┬─────────────────────────┘
+               │
+┌──────────────▼─────────────────────────┐
+│            采集层                       │
+│    Binlog│Flume│SDK│Kafka│Agent       │
+└────────────────────────────────────────┘
+</code></pre></div>
+
+<h3 id="662">6.6.2 流批一体架构</h3>
+<div class="codehilite"><pre><span></span><code><span class="c1"># Flink流批一体处理</span>
+<span class="k">class</span> <span class="nc">OrderAnalyticsJob</span><span class="p">:</span>
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">env</span> <span class="o">=</span> <span class="n">StreamExecutionEnvironment</span><span class="o">.</span><span class="n">get_execution_environment</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="c1"># 实时流处理</span>
+        <span class="n">stream</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">add_source</span><span class="p">(</span>
+            <span class="n">KafkaSource</span><span class="p">()</span>
+            <span class="o">.</span><span class="n">topic</span><span class="p">(</span><span class="s2">&quot;order-events&quot;</span><span class="p">)</span>
+            <span class="o">.</span><span class="n">build</span><span class="p">()</span>
+        <span class="p">)</span>
+
+        <span class="c1"># 实时指标计算</span>
+        <span class="n">metrics</span> <span class="o">=</span> <span class="n">stream</span> \
+            <span class="o">.</span><span class="n">key_by</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="o">.</span><span class="n">merchant_id</span><span class="p">)</span> \
+            <span class="o">.</span><span class="n">window</span><span class="p">(</span><span class="n">TumblingWindow</span><span class="o">.</span><span class="n">of</span><span class="p">(</span><span class="n">Time</span><span class="o">.</span><span class="n">minutes</span><span class="p">(</span><span class="mi">1</span><span class="p">)))</span> \
+            <span class="o">.</span><span class="n">aggregate</span><span class="p">(</span>
+                <span class="n">OrderMetricsAggregator</span><span class="p">(),</span>
+                <span class="n">OrderMetricsWindowFunction</span><span class="p">()</span>
+            <span class="p">)</span>
+
+        <span class="c1"># 输出到多个目标</span>
+        <span class="n">metrics</span><span class="o">.</span><span class="n">add_sink</span><span class="p">(</span><span class="n">RedisS</span> <span class="n">sink</span><span class="p">())</span>  <span class="c1"># 实时查询</span>
+        <span class="n">metrics</span><span class="o">.</span><span class="n">add_sink</span><span class="p">(</span><span class="n">HBaseSink</span><span class="p">())</span>   <span class="c1"># 历史存储</span>
+        <span class="n">metrics</span><span class="o">.</span><span class="n">add_sink</span><span class="p">(</span><span class="n">KafkaSink</span><span class="p">())</span>   <span class="c1"># 下游消费</span>
+
+        <span class="c1"># 批处理补算</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">is_batch_mode</span><span class="p">():</span>
+            <span class="n">batch</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">read_text_file</span><span class="p">(</span><span class="s2">&quot;hdfs://historical-orders&quot;</span><span class="p">)</span>
+            <span class="n">batch_metrics</span> <span class="o">=</span> <span class="n">batch</span> \
+                <span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">parse_order</span><span class="p">)</span> \
+                <span class="o">.</span><span class="n">key_by</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="n">x</span><span class="o">.</span><span class="n">merchant_id</span><span class="p">)</span> \
+                <span class="o">.</span><span class="n">reduce</span><span class="p">(</span><span class="n">aggregate_metrics</span><span class="p">)</span>
+
+            <span class="n">batch_metrics</span><span class="o">.</span><span class="n">write_as_text</span><span class="p">(</span><span class="s2">&quot;hdfs://output&quot;</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">env</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">&quot;Order Analytics Job&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<h3 id="663">6.6.3 湖仓一体架构</h3>
+<div class="codehilite"><pre><span></span><code><span class="c1">-- 湖仓一体查询示例</span>
+<span class="c1">-- 统一查询接口，自动路由到数据湖或数据仓库</span>
+
+<span class="c1">-- 查询实时数据（数据湖）</span>
+<span class="k">SELECT</span><span class="w"> </span>
+<span class="w">    </span><span class="n">merchant_id</span><span class="p">,</span>
+<span class="w">    </span><span class="k">COUNT</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">order_count</span><span class="p">,</span>
+<span class="w">    </span><span class="k">SUM</span><span class="p">(</span><span class="n">amount</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">total_amount</span>
+<span class="k">FROM</span><span class="w"> </span>
+<span class="w">    </span><span class="n">lakehouse</span><span class="p">.</span><span class="n">realtime</span><span class="p">.</span><span class="n">orders</span>
+<span class="k">WHERE</span><span class="w"> </span>
+<span class="w">    </span><span class="n">order_time</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="k">CURRENT_TIMESTAMP</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nb">INTERVAL</span><span class="w"> </span><span class="s1">&#39;1&#39;</span><span class="w"> </span><span class="n">HOUR</span>
+<span class="k">GROUP</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span>
+<span class="w">    </span><span class="n">merchant_id</span><span class="p">;</span>
+
+<span class="c1">-- 查询历史数据（数据仓库）</span>
+<span class="k">SELECT</span><span class="w"> </span>
+<span class="w">    </span><span class="n">date_trunc</span><span class="p">(</span><span class="s1">&#39;day&#39;</span><span class="p">,</span><span class="w"> </span><span class="n">order_time</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">order_date</span><span class="p">,</span>
+<span class="w">    </span><span class="n">merchant_category</span><span class="p">,</span>
+<span class="w">    </span><span class="k">SUM</span><span class="p">(</span><span class="n">amount</span><span class="p">)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">daily_amount</span>
+<span class="k">FROM</span><span class="w"> </span>
+<span class="w">    </span><span class="n">lakehouse</span><span class="p">.</span><span class="n">warehouse</span><span class="p">.</span><span class="n">order_facts</span>
+<span class="k">WHERE</span><span class="w"> </span>
+<span class="w">    </span><span class="n">order_time</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="s1">&#39;2024-01-01&#39;</span>
+<span class="k">GROUP</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span>
+<span class="w">    </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+
+<span class="c1">-- 联合查询（自动优化）</span>
+<span class="k">WITH</span><span class="w"> </span><span class="n">realtime_orders</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="k">SELECT</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">lakehouse</span><span class="p">.</span><span class="n">realtime</span><span class="p">.</span><span class="n">orders</span>
+<span class="w">    </span><span class="k">WHERE</span><span class="w"> </span><span class="n">order_time</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="k">CURRENT_DATE</span>
+<span class="p">),</span>
+<span class="n">historical_orders</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="p">(</span>
+<span class="w">    </span><span class="k">SELECT</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">lakehouse</span><span class="p">.</span><span class="n">warehouse</span><span class="p">.</span><span class="n">order_facts</span>
+<span class="w">    </span><span class="k">WHERE</span><span class="w"> </span><span class="n">order_time</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="k">CURRENT_DATE</span>
+<span class="p">)</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">realtime_orders</span>
+<span class="k">UNION</span><span class="w"> </span><span class="k">ALL</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">historical_orders</span><span class="p">;</span>
+</code></pre></div>
+
+<h2 id="67">6.7 安全架构体系</h2>
+<h3 id="671">6.7.1 零信任安全架构</h3>
+<div class="codehilite"><pre><span></span><code>零信任网络架构
+┌────────────────────────────────────────┐
+│           零信任网关                    │
+│    (身份验证/设备验证/风险评估)          │
+└──────────────┬─────────────────────────┘
+               │
+┌──────────────▼─────────────────────────┐
+│           策略决策点                    │
+│    (访问控制/权限判定/审计)             │
+└──────────────┬─────────────────────────┘
+               │
+┌──────────────▼─────────────────────────┐
+│           微隔离网络                    │
+│  ┌──────┐ ┌──────┐ ┌──────┐          │
+│  │服务A │ │服务B │ │服务C │          │
+│  └──────┘ └──────┘ └──────┘          │
+│     ↕        ↕        ↕               │
+│  [加密通信] [证书认证] [访问控制]      │
+└────────────────────────────────────────┘
+</code></pre></div>
+
+<h3 id="672">6.7.2 安全防护体系</h3>
+<div class="codehilite"><pre><span></span><code><span class="k">class</span> <span class="nc">SecurityGateway</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    统一安全网关</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">waf</span> <span class="o">=</span> <span class="n">WebApplicationFirewall</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ddos_protector</span> <span class="o">=</span> <span class="n">DDoSProtector</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">bot_detector</span> <span class="o">=</span> <span class="n">BotDetector</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">threat_intelligence</span> <span class="o">=</span> <span class="n">ThreatIntelligence</span><span class="p">()</span>
+
+    <span class="k">def</span> <span class="nf">process_request</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+        <span class="c1"># 多层防护</span>
+        <span class="n">checks</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">check_blacklist</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">check_ddos</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">check_waf</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">check_bot</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">check_threat</span>
+        <span class="p">]</span>
+
+        <span class="k">for</span> <span class="n">check</span> <span class="ow">in</span> <span class="n">checks</span><span class="p">:</span>
+            <span class="n">result</span> <span class="o">=</span> <span class="n">check</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">result</span><span class="o">.</span><span class="n">passed</span><span class="p">:</span>
+                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">block_request</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">reason</span><span class="p">)</span>
+
+        <span class="c1"># 请求通过，添加安全头</span>
+        <span class="n">request</span><span class="o">.</span><span class="n">add_header</span><span class="p">(</span><span class="s1">&#39;X-Security-Token&#39;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">generate_token</span><span class="p">())</span>
+
+        <span class="k">return</span> <span class="n">request</span>
+
+    <span class="k">def</span> <span class="nf">check_waf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">        Web应用防火墙检查</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="c1"># SQL注入检测</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">waf</span><span class="o">.</span><span class="n">detect_sql_injection</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">CheckResult</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="s2">&quot;SQL Injection detected&quot;</span><span class="p">)</span>
+
+        <span class="c1"># XSS检测</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">waf</span><span class="o">.</span><span class="n">detect_xss</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">CheckResult</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="s2">&quot;XSS detected&quot;</span><span class="p">)</span>
+
+        <span class="c1"># 路径遍历检测</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">waf</span><span class="o">.</span><span class="n">detect_path_traversal</span><span class="p">(</span><span class="n">request</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">CheckResult</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="s2">&quot;Path traversal detected&quot;</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">CheckResult</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+
+<h2 id="68">6.8 性能优化体系</h2>
+<h3 id="681">6.8.1 全链路性能优化</h3>
+<div class="codehilite"><pre><span></span><code>性能优化体系
+┌────────────────────────────────────────┐
+│           前端优化                      │
+│   CDN│压缩│懒加载│预加载│缓存          │
+├────────────────────────────────────────┤
+│           网关优化                      │
+│   连接池│限流│缓存│压缩│路由          │
+├────────────────────────────────────────┤
+│           服务优化                      │
+│   并发│异步│批处理│缓存│索引          │
+├────────────────────────────────────────┤
+│           数据库优化                    │
+│   索引│分区│读写分离│连接池│SQL优化    │
+└────────────────────────────────────────┘
+</code></pre></div>
+
+<h3 id="682">6.8.2 性能监控体系</h3>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 全链路性能监控</span>
+<span class="nd">@Component</span>
+<span class="kd">public</span><span class="w"> </span><span class="kd">class</span> <span class="nc">PerformanceMonitor</span><span class="w"> </span><span class="p">{</span>
+
+<span class="w">    </span><span class="nd">@Around</span><span class="p">(</span><span class="s">&quot;@annotation(MonitorPerformance)&quot;</span><span class="p">)</span>
+<span class="w">    </span><span class="kd">public</span><span class="w"> </span><span class="n">Object</span><span class="w"> </span><span class="nf">monitor</span><span class="p">(</span><span class="n">ProceedingJoinPoint</span><span class="w"> </span><span class="n">joinPoint</span><span class="p">)</span><span class="w"> </span><span class="kd">throws</span><span class="w"> </span><span class="n">Throwable</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">String</span><span class="w"> </span><span class="n">methodName</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">joinPoint</span><span class="p">.</span><span class="na">getSignature</span><span class="p">().</span><span class="na">getName</span><span class="p">();</span>
+
+<span class="w">        </span><span class="c1">// 记录开始时间</span>
+<span class="w">        </span><span class="kt">long</span><span class="w"> </span><span class="n">startTime</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">System</span><span class="p">.</span><span class="na">currentTimeMillis</span><span class="p">();</span>
+
+<span class="w">        </span><span class="c1">// 记录方法调用前的状态</span>
+<span class="w">        </span><span class="n">SystemMetrics</span><span class="w"> </span><span class="n">beforeMetrics</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">collectSystemMetrics</span><span class="p">();</span>
+
+<span class="w">        </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// 执行方法</span>
+<span class="w">            </span><span class="n">Object</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">joinPoint</span><span class="p">.</span><span class="na">proceed</span><span class="p">();</span>
+
+<span class="w">            </span><span class="c1">// 记录成功指标</span>
+<span class="w">            </span><span class="n">recordSuccess</span><span class="p">(</span><span class="n">methodName</span><span class="p">,</span><span class="w"> </span><span class="n">startTime</span><span class="p">);</span>
+
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="n">result</span><span class="p">;</span>
+
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="n">Exception</span><span class="w"> </span><span class="n">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// 记录失败指标</span>
+<span class="w">            </span><span class="n">recordFailure</span><span class="p">(</span><span class="n">methodName</span><span class="p">,</span><span class="w"> </span><span class="n">startTime</span><span class="p">,</span><span class="w"> </span><span class="n">e</span><span class="p">);</span>
+<span class="w">            </span><span class="k">throw</span><span class="w"> </span><span class="n">e</span><span class="p">;</span>
+
+<span class="w">        </span><span class="p">}</span><span class="w"> </span><span class="k">finally</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="c1">// 记录方法调用后的状态</span>
+<span class="w">            </span><span class="n">SystemMetrics</span><span class="w"> </span><span class="n">afterMetrics</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">collectSystemMetrics</span><span class="p">();</span>
+
+<span class="w">            </span><span class="c1">// 分析性能</span>
+<span class="w">            </span><span class="n">analyzePerformance</span><span class="p">(</span><span class="n">methodName</span><span class="p">,</span><span class="w"> </span><span class="n">beforeMetrics</span><span class="p">,</span><span class="w"> </span><span class="n">afterMetrics</span><span class="p">);</span>
+
+<span class="w">            </span><span class="c1">// 上报监控数据</span>
+<span class="w">            </span><span class="n">reportMetrics</span><span class="p">(</span><span class="n">methodName</span><span class="p">,</span><span class="w"> </span><span class="n">System</span><span class="p">.</span><span class="na">currentTimeMillis</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">startTime</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="n">SystemMetrics</span><span class="w"> </span><span class="nf">collectSystemMetrics</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">SystemMetrics</span><span class="p">.</span><span class="na">builder</span><span class="p">()</span>
+<span class="w">            </span><span class="p">.</span><span class="na">cpuUsage</span><span class="p">(</span><span class="n">getCpuUsage</span><span class="p">())</span>
+<span class="w">            </span><span class="p">.</span><span class="na">memoryUsage</span><span class="p">(</span><span class="n">getMemoryUsage</span><span class="p">())</span>
+<span class="w">            </span><span class="p">.</span><span class="na">threadCount</span><span class="p">(</span><span class="n">Thread</span><span class="p">.</span><span class="na">activeCount</span><span class="p">())</span>
+<span class="w">            </span><span class="p">.</span><span class="na">gcCount</span><span class="p">(</span><span class="n">getGcCount</span><span class="p">())</span>
+<span class="w">            </span><span class="p">.</span><span class="na">build</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<h2 id="69">6.9 架构演进的经验总结</h2>
+<h3 id="691">6.9.1 架构决策原则</h3>
+<div class="codehilite"><pre><span></span><code>美团架构决策原则
+┌────────────────────────────────────┐
+│      业务优先原则                   │
+│   架构服务于业务，不过度设计        │
+├────────────────────────────────────┤
+│      演进式架构                     │
+│   小步快跑，逐步演进，避免大爆炸    │
+├────────────────────────────────────┤
+│      数据驱动决策                   │
+│   用数据说话，量化架构价值         │
+├────────────────────────────────────┤
+│      技术债务管理                   │
+│   持续偿还债务，保持架构健康       │
+└────────────────────────────────────┘
+</code></pre></div>
+
+<h3 id="692">6.9.2 架构演进教训</h3>
+<p>| 教训 | 描述 | 改进措施 |</p>
+<table>
+<thead>
+<tr>
+<th>教训</th>
+<th>描述</th>
+<th>改进措施</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>过早优化</td>
+<td>在没有性能瓶颈时过度优化</td>
+<td>基于数据的优化</td>
+</tr>
+<tr>
+<td>技术选型激进</td>
+<td>采用不成熟技术导致稳定性问题</td>
+<td>技术成熟度评估</td>
+</tr>
+<tr>
+<td>忽视运维成本</td>
+<td>架构复杂导致运维成本激增</td>
+<td>运维友好设计</td>
+</tr>
+<tr>
+<td>缺乏容量规划</td>
+<td>流量激增导致系统崩溃</td>
+<td>容量模型建设</td>
+</tr>
+</tbody>
+</table>
+<h2 id="_2">本章小结</h2>
+<p>美团的技术架构演进是一个持续迭代、不断优化的过程：</p>
+<p><strong>关键里程碑：</strong></p>
+<ol>
+<li><strong>2010-2011</strong>：单体架构快速起步</li>
+<li><strong>2012-2013</strong>：垂直拆分应对规模增长</li>
+<li><strong>2014-2015</strong>：服务化支撑多业务线</li>
+<li><strong>2016-2017</strong>：微服务架构提升敏捷性</li>
+<li><strong>2018-2019</strong>：云原生转型提升效率</li>
+<li><strong>2020-2021</strong>：中台化实现能力复用</li>
+<li><strong>2022-至今</strong>：智能化驱动自动化</li>
+</ol>
+<p><strong>核心经验：</strong></p>
+<ol>
+<li><strong>架构演进要循序渐进</strong>：避免激进的架构重构</li>
+<li><strong>技术服务业务</strong>：架构决策要以业务价值为导向</li>
+<li><strong>重视技术债务</strong>：定期偿还技术债务保持架构健康</li>
+<li><strong>投资基础设施</strong>：完善的基础设施是架构演进的基石</li>
+<li><strong>培养架构思维</strong>：架构能力是组织的核心竞争力</li>
+</ol>
+<p>美团的架构演进史证明：没有完美的架构，只有适合的架构。架构的价值在于支撑业务发展，而非技术本身的先进性。</p>
+            </article>
+            
+            <nav class="page-nav"><a href="chapter5.html" class="nav-link prev">← 第5章：生态布局期 - 超级平台的技术支撑（2018-至今）</a><a href="chapter7.html" class="nav-link next">第7章：核心产品线技术体系 →</a></nav>
+        </main>
+    </div>
+</body>
+</html>
